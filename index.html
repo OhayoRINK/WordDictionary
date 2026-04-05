@@ -215,6 +215,56 @@ a,button,[role="button"],input,textarea,select{
 }
 .sort-sel:focus{outline:none;border-color:var(--color-primary)}
 
+/* ─── CHIP WITH DELETE ───────────────────────────────────── */
+.chip-wrap{display:inline-flex;align-items:center;gap:0;border-radius:var(--radius-full)}
+.chip-wrap .chip{border-radius:var(--radius-full) 0 0 var(--radius-full);border-right:none;padding-right:8px}
+.chip-wrap .chip-del{
+  height:100%;padding:5px 8px 5px 4px;
+  border:1.5px solid var(--color-border);border-left:none;
+  border-radius:0 var(--radius-full) var(--radius-full) 0;
+  background:var(--color-surface);color:var(--color-text-faint);
+  display:flex;align-items:center;cursor:pointer;
+  transition:background var(--transition),color var(--transition),border-color var(--transition);
+}
+.chip-wrap:hover .chip-del{border-color:var(--color-border)}
+.chip-wrap .chip-del:hover{background:oklch(from var(--color-error) l c h/0.1);color:var(--color-error);border-color:oklch(from var(--color-error) l c h/0.3)}
+.chip-wrap .chip.active{border-radius:var(--radius-full) 0 0 var(--radius-full)}
+.chip-wrap .chip.active + .chip-del{
+  background:oklch(from var(--color-primary) l c h/0.12);
+  border-color:var(--color-primary);color:var(--color-primary);
+}
+.chip-wrap .chip.active + .chip-del:hover{background:oklch(from var(--color-error) l c h/0.12);border-color:var(--color-error);color:var(--color-error)}
+
+/* ─── CAT DELETE DIALOG ──────────────────────────────────── */
+.cat-dialog-body{padding:var(--space-5) var(--space-6);display:flex;flex-direction:column;gap:var(--space-4)}
+.cat-dialog-info{
+  padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);
+  background:oklch(from var(--color-primary) l c h/0.08);
+  border:1px solid oklch(from var(--color-primary) l c h/0.2);
+  font-size:var(--text-sm);color:var(--color-text-muted);
+}
+.cat-dialog-info strong{color:var(--color-primary)}
+.radio-group{display:flex;flex-direction:column;gap:var(--space-3)}
+.radio-opt{
+  display:flex;align-items:flex-start;gap:var(--space-3);
+  padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);
+  border:1.5px solid var(--color-border);cursor:pointer;
+  transition:border-color var(--transition),background var(--transition);
+}
+.radio-opt:hover{border-color:var(--color-primary);background:var(--color-primary-subtle)}
+.radio-opt input[type=radio]{margin-top:3px;accent-color:var(--color-primary);flex-shrink:0}
+.radio-opt-text strong{display:block;font-size:var(--text-sm);font-weight:600;color:var(--color-text)}
+.radio-opt-text span{font-size:var(--text-xs);color:var(--color-text-muted)}
+.radio-opt.danger-opt:hover{border-color:var(--color-error);background:oklch(from var(--color-error) l c h/0.06)}
+.radio-opt.danger-opt input[type=radio]{accent-color:var(--color-error)}
+.btn-danger{
+  padding:9px 24px;border-radius:var(--radius-lg);font-size:var(--text-sm);font-weight:600;
+  background:var(--color-error);color:#fff;
+  box-shadow:0 2px 8px oklch(from var(--color-error) l c h/0.3);
+}
+.btn-danger:hover{opacity:.88;transform:translateY(-1px)}
+.btn-danger:active{opacity:1;transform:none}
+
 /* ─── TERMS GRID ─────────────────────────────────────────── */
 .terms-grid{
   display:grid;
@@ -525,6 +575,42 @@ a,button,[role="button"],input,textarea,select{
   </div>
 </div>
 
+<!-- CAT DELETE MODAL -->
+<div class="backdrop" id="catModal" role="dialog" aria-modal="true" aria-labelledby="catModalTitle">
+  <div class="modal" role="document">
+    <div class="modal-head">
+      <h2 id="catModalTitle">카테고리 삭제</h2>
+      <button class="close-btn" id="catModalClose" aria-label="닫기">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="cat-dialog-body">
+      <div class="cat-dialog-info" id="catDialogInfo"></div>
+      <div class="radio-group" role="radiogroup" aria-label="삭제 방식 선택">
+        <label class="radio-opt">
+          <input type="radio" name="catAction" value="move" checked>
+          <span class="radio-opt-text">
+            <strong>미분류로 이동</strong>
+            <span>해당 카테고리의 용어를 "미분류"로 변경합니다.</span>
+          </span>
+        </label>
+        <label class="radio-opt danger-opt">
+          <input type="radio" name="catAction" value="delete">
+          <span class="radio-opt-text">
+            <strong>용어도 함께 삭제</strong>
+            <span>해당 카테고리에 속한 모든 용어를 삭제합니다. 되돌릴 수 없습니다.</span>
+          </span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" id="catModalCancel">취소</button>
+      <button class="btn-danger" id="catModalConfirm">삭제</button>
+    </div>
+  </div>
+</div>
+
+
 <div class="toast-wrap" id="toasts" aria-live="assertive" aria-atomic="true"></div>
 
 <script>
@@ -686,12 +772,59 @@ function render(){
 }
 
 function mkChip(label,val,active){
+  if(val==='all'){
+    const b=document.createElement('button');
+    b.className='chip'+(active?' active':'');
+    b.textContent=label;b.dataset.cat=val;
+    b.addEventListener('click',()=>{activeCat=val;render();});
+    return b;
+  }
+  // category chip with delete button
+  const wrap=document.createElement('span');
+  wrap.className='chip-wrap';
   const b=document.createElement('button');
   b.className='chip'+(active?' active':'');
   b.textContent=label;b.dataset.cat=val;
   b.addEventListener('click',()=>{activeCat=val;render();});
-  return b;
+  const del=document.createElement('button');
+  del.className='chip-del';
+  del.setAttribute('aria-label',label+' 카테고리 삭제');
+  del.title=label+' 카테고리 삭제';
+  del.innerHTML='<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  del.addEventListener('click',(e)=>{e.stopPropagation();openCatDelete(val);});
+  wrap.appendChild(b);wrap.appendChild(del);
+  return wrap;
 }
+
+// ─── CAT DELETE ───────────────────────────────────────────────
+let deletingCat=null;
+function openCatDelete(cat){
+  deletingCat=cat;
+  const count=terms.filter(t=>t.category===cat).length;
+  document.getElementById('catDialogInfo').innerHTML=
+    `<strong>"${esc(cat)}"</strong> 카테고리 · 용어 <strong>${count}개</strong>`;
+  document.querySelector('input[name="catAction"][value="move"]').checked=true;
+  document.getElementById('catModal').classList.add('open');
+}
+function closeCatModal(){document.getElementById('catModal').classList.remove('open');deletingCat=null;}
+document.getElementById('catModalClose').addEventListener('click',closeCatModal);
+document.getElementById('catModalCancel').addEventListener('click',closeCatModal);
+document.getElementById('catModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeCatModal()});
+document.getElementById('catModal').addEventListener('keydown',e=>{if(e.key==='Escape')closeCatModal()});
+document.getElementById('catModalConfirm').addEventListener('click',()=>{
+  if(!deletingCat)return;
+  const action=document.querySelector('input[name="catAction"]:checked').value;
+  const count=terms.filter(t=>t.category===deletingCat).length;
+  if(action==='delete'){
+    terms=terms.filter(t=>t.category!==deletingCat);
+    toast(`🗑️ "${deletingCat}" 카테고리와 용어 ${count}개를 삭제했습니다.`);
+  } else {
+    terms=terms.map(t=>t.category===deletingCat?{...t,category:'미분류'}:t);
+    toast(`📁 "${deletingCat}" 카테고리의 용어 ${count}개를 미분류로 이동했습니다.`);
+  }
+  if(activeCat===deletingCat)activeCat='all';
+  saveData(terms);closeCatModal();render();
+});
 
 // ─── MODAL ───────────────────────────────────────────────────
 function syncCatSel(){
